@@ -15,6 +15,8 @@ public interface AffectationFermeRepository extends JpaRepository<AffectationFer
 
     boolean existsByFermeIdAndUtilisateurIdAndActifTrue(Long fermeId, Long utilisateurId);
 
+    List<AffectationFerme> findByFermeId(Long fermeId);
+
     List<AffectationFerme> findByFermeIdAndActifTrue(Long fermeId);
 
     List<AffectationFerme> findByUtilisateurIdAndActifTrue(Long utilisateurId);

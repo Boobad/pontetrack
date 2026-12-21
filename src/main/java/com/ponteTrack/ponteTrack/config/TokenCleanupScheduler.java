@@ -16,7 +16,7 @@ import java.time.Instant;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class TokenCleanupScheduler {
+public class n TokenCleanupScheduler {
 
     private final RefreshTokenRepository refreshTokenRepository;
     private final RevokedTokenRepository revokedTokenRepository;
