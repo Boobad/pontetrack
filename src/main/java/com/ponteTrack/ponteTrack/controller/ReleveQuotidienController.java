@@ -28,7 +28,7 @@ public class ReleveQuotidienController {
 
     private final ReleveQuotidienService releveQuotidienService;
 
-    @PostMapping("/releves")
+    @PostMapping("/releves/creer")
     @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'AGENT_TERRAIN', 'CHEF_ELEVAGE', 'PROPRIETAIRE', 'SUPER_ADMIN')")
     public ResponseEntity<ReleveResponse> createReleve(
             @PathVariable Long fermeId,
@@ -49,7 +49,7 @@ public class ReleveQuotidienController {
         return ResponseEntity.ok(releveQuotidienService.syncBatch(fermeId, request, currentUser));
     }
 
-    @GetMapping("/lots/{lotId}/releves")
+    @GetMapping("/lots/{lotId}/releves/liste")
     @PreAuthorize("@tenantSecurity.canAccessFerme(#fermeId)")
     public ResponseEntity<List<ReleveResponse>> listByLot(
             @PathVariable Long fermeId,
@@ -58,7 +58,7 @@ public class ReleveQuotidienController {
         return ResponseEntity.ok(releveQuotidienService.listByLot(fermeId, lotId));
     }
 
-    @GetMapping("/releves")
+    @GetMapping("/releves/liste")
     @PreAuthorize("@tenantSecurity.canAccessFerme(#fermeId)")
     public ResponseEntity<List<ReleveResponse>> listByPeriode(
             @PathVariable Long fermeId,

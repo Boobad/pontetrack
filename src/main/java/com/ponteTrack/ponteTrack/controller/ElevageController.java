@@ -23,12 +23,12 @@ public class ElevageController {
 
     private final ElevageService elevageService;
 
-    @GetMapping("/api/souches")
+    @GetMapping("/api/souches/liste")
     public ResponseEntity<List<SoucheResponse>> listSouches() {
         return ResponseEntity.ok(elevageService.listSouches());
     }
 
-    @PostMapping("/api/fermes/{fermeId}/batiments")
+    @PostMapping("/api/fermes/{fermeId}/batiments/creer")
     @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'PROPRIETAIRE', 'CHEF_ELEVAGE', 'SUPER_ADMIN')")
     public ResponseEntity<BatimentResponse> createBatiment(
             @PathVariable Long fermeId,
@@ -37,13 +37,13 @@ public class ElevageController {
         return ResponseEntity.status(HttpStatus.CREATED).body(elevageService.createBatiment(fermeId, request));
     }
 
-    @GetMapping("/api/fermes/{fermeId}/batiments")
+    @GetMapping("/api/fermes/{fermeId}/batiments/liste")
     @PreAuthorize("@tenantSecurity.canAccessFerme(#fermeId)")
     public ResponseEntity<List<BatimentResponse>> listBatiments(@PathVariable Long fermeId) {
         return ResponseEntity.ok(elevageService.listBatiments(fermeId));
     }
 
-    @PutMapping("/api/fermes/{fermeId}/batiments/{batimentId}")
+    @PutMapping("/api/fermes/{fermeId}/batiments/{batimentId}/update")
     @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'PROPRIETAIRE', 'CHEF_ELEVAGE', 'SUPER_ADMIN')")
     public ResponseEntity<BatimentResponse> updateBatiment(
             @PathVariable Long fermeId,
@@ -53,7 +53,7 @@ public class ElevageController {
         return ResponseEntity.ok(elevageService.updateBatiment(fermeId, batimentId, request));
     }
 
-    @PostMapping("/api/fermes/{fermeId}/lots")
+    @PostMapping("/api/fermes/{fermeId}/lots/creer")
     @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'PROPRIETAIRE', 'CHEF_ELEVAGE', 'SUPER_ADMIN')")
     public ResponseEntity<LotResponse> createLot(
             @PathVariable Long fermeId,
@@ -65,7 +65,7 @@ public class ElevageController {
                 .body(elevageService.createLot(fermeId, request, currentUser, httpRequest));
     }
 
-    @GetMapping("/api/fermes/{fermeId}/lots")
+    @GetMapping("/api/fermes/{fermeId}/lots/liste")
     @PreAuthorize("@tenantSecurity.canAccessFerme(#fermeId)")
     public ResponseEntity<List<LotResponse>> listLots(
             @PathVariable Long fermeId,
@@ -74,7 +74,7 @@ public class ElevageController {
         return ResponseEntity.ok(elevageService.listLots(fermeId, actifsSeulement));
     }
 
-    @GetMapping("/api/fermes/{fermeId}/lots/{lotId}")
+    @GetMapping("/api/fermes/{fermeId}/lots/{lotId}/detail")
     @PreAuthorize("@tenantSecurity.canAccessFerme(#fermeId)")
     public ResponseEntity<LotResponse> getLot(@PathVariable Long fermeId, @PathVariable Long lotId) {
         return ResponseEntity.ok(elevageService.getLot(fermeId, lotId));

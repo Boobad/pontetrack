@@ -25,7 +25,7 @@ public class AdminController {
 
     private final AdminFermeService adminFermeService;
 
-    @PostMapping("/fermes")
+    @PostMapping("/fermes/creer")
     public ResponseEntity<FermeResponse> createFerme(
             @Valid @RequestBody CreateFermeRequest request,
             @AuthenticationPrincipal CustomUserDetails admin,
@@ -35,17 +35,17 @@ public class AdminController {
                 .body(adminFermeService.createFerme(request, admin, httpRequest));
     }
 
-    @GetMapping("/fermes")
+    @GetMapping("/fermes/liste")
     public ResponseEntity<List<FermeResponse>> listFermes() {
         return ResponseEntity.ok(adminFermeService.listFermes());
     }
 
-    @GetMapping("/fermes/{fermeId}")
+    @GetMapping("/fermes/{fermeId}/detail")
     public ResponseEntity<FermeResponse> getFerme(@PathVariable Long fermeId) {
         return ResponseEntity.ok(adminFermeService.getFerme(fermeId));
     }
 
-    @PutMapping("/fermes/{fermeId}")
+    @PutMapping("/fermes/{fermeId}/update")
     public ResponseEntity<FermeResponse> updateFerme(
             @PathVariable Long fermeId,
             @Valid @RequestBody CreateFermeRequest request,
@@ -65,7 +65,7 @@ public class AdminController {
         return ResponseEntity.ok(adminFermeService.updateStatutFerme(fermeId, request, admin, httpRequest));
     }
 
-    @PostMapping("/proprietaires")
+    @PostMapping("/proprietaires/creer")
     public ResponseEntity<ProprietaireResponse> createProprietaire(
             @Valid @RequestBody CreateProprietaireRequest request,
             @AuthenticationPrincipal CustomUserDetails admin,
@@ -75,12 +75,12 @@ public class AdminController {
                 .body(adminFermeService.createProprietaire(request, admin, httpRequest));
     }
 
-    @GetMapping("/proprietaires")
+    @GetMapping("/proprietaires/liste")
     public ResponseEntity<List<ProprietaireResponse>> listProprietaires() {
         return ResponseEntity.ok(adminFermeService.listProprietaires());
     }
 
-    @PostMapping("/fermes/{fermeId}/proprietaires/{proprietaireId}")
+    @PostMapping("/fermes/{fermeId}/proprietaires/{proprietaireId}/assigner")
     public ResponseEntity<FermeResponse> assignProprietaire(
             @PathVariable Long fermeId,
             @PathVariable Long proprietaireId,
@@ -92,7 +92,7 @@ public class AdminController {
         );
     }
 
-    @DeleteMapping("/fermes/{fermeId}/proprietaires/{proprietaireId}")
+    @DeleteMapping("/fermes/{fermeId}/proprietaires/{proprietaireId}/retirer")
     public ResponseEntity<FermeResponse> unassignProprietaire(
             @PathVariable Long fermeId,
             @PathVariable Long proprietaireId,

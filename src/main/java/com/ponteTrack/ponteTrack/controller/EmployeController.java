@@ -29,7 +29,7 @@ public class EmployeController {
 
     private final EmployeService employeService;
 
-    @PostMapping("/employes")
+    @PostMapping("/employes/creer")
     @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'PROPRIETAIRE', 'SUPER_ADMIN')")
     public ResponseEntity<EmployeResponse> createEmploye(
             @PathVariable Long fermeId,
@@ -41,13 +41,13 @@ public class EmployeController {
                 .body(employeService.createEmploye(fermeId, request, currentUser, httpRequest));
     }
 
-    @GetMapping("/employes")
+    @GetMapping("/employes/liste")
     @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'PROPRIETAIRE', 'SUPER_ADMIN')")
     public ResponseEntity<List<EmployeResponse>> listEmployes(@PathVariable Long fermeId) {
         return ResponseEntity.ok(employeService.listEmployes(fermeId));
     }
 
-    @PutMapping("/employes/{employeId}")
+    @PutMapping("/employes/{employeId}/update")
     @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'PROPRIETAIRE', 'SUPER_ADMIN')")
     public ResponseEntity<EmployeResponse> updateEmploye(
             @PathVariable Long fermeId,
@@ -73,7 +73,7 @@ public class EmployeController {
         );
     }
 
-    @GetMapping("/audit")
+    @GetMapping("/audit/liste")
     @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'PROPRIETAIRE', 'SUPER_ADMIN')")
     public ResponseEntity<Page<JournalAuditResponse>> getAuditFerme(
             @PathVariable Long fermeId,
