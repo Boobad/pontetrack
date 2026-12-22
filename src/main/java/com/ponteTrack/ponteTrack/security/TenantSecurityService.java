@@ -27,8 +27,9 @@ public class TenantSecurityService {
         if (user == null || !user.isEnabled() || !user.isAccountNonLocked()) {
             return false;
         }
+        // Isolation stricte multi-fermes : seul un membre activement affecté à cette ferme active y a accès
         if (user.getRole() == Role.SUPER_ADMIN) {
-            return true;
+            return false;
         }
         return affectationFermeRepository.hasActiveAccess(fermeId, user.getId());
     }

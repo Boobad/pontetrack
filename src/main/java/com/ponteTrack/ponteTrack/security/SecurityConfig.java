@@ -86,7 +86,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/refresh").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("SUPER_ADMIN")
-                        .requestMatchers("/api/fermes/**").authenticated()
+                        .requestMatchers("/api/fermes/**").hasAnyRole("PROPRIETAIRE", "CHEF_ELEVAGE", "AGENT_TERRAIN", "COMMERCIAL")
                         .anyRequest().authenticated()
                 )
 

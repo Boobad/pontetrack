@@ -30,7 +30,7 @@ public class StockController {
     // -------------------------------------------------------------------------
 
     @PostMapping("/aliments/creer")
-    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'CHEF_ELEVAGE', 'PROPRIETAIRE', 'SUPER_ADMIN')")
+    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'CHEF_ELEVAGE', 'PROPRIETAIRE')")
     public ResponseEntity<StockAlimentResponse> createStockAliment(
             @PathVariable Long fermeId,
             @Valid @RequestBody CreateStockAlimentRequest request,
@@ -47,7 +47,7 @@ public class StockController {
     }
 
     @PostMapping("/aliments/{stockId}/entree")
-    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'CHEF_ELEVAGE', 'PROPRIETAIRE', 'SUPER_ADMIN')")
+    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'CHEF_ELEVAGE', 'PROPRIETAIRE')")
     public ResponseEntity<StockAlimentResponse> entreeStockAliment(
             @PathVariable Long fermeId,
             @PathVariable Long stockId,
@@ -58,7 +58,7 @@ public class StockController {
     }
 
     @PostMapping("/aliments/{stockId}/ajuster")
-    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'CHEF_ELEVAGE', 'PROPRIETAIRE', 'SUPER_ADMIN')")
+    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'CHEF_ELEVAGE', 'PROPRIETAIRE')")
     public ResponseEntity<StockAlimentResponse> ajusterStockAliment(
             @PathVariable Long fermeId,
             @PathVariable Long stockId,
@@ -103,7 +103,7 @@ public class StockController {
     }
 
     @PostMapping("/oeufs/{categorie}/ajuster-casse")
-    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'CHEF_ELEVAGE', 'PROPRIETAIRE', 'SUPER_ADMIN')")
+    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'CHEF_ELEVAGE', 'PROPRIETAIRE')")
     public ResponseEntity<StockOeufResponse> ajusterCasseOeufs(
             @PathVariable Long fermeId,
             @PathVariable CategorieOeuf categorie,

@@ -29,7 +29,7 @@ public class ElevageController {
     }
 
     @PostMapping("/api/fermes/{fermeId}/batiments/creer")
-    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'PROPRIETAIRE', 'CHEF_ELEVAGE', 'SUPER_ADMIN')")
+    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'PROPRIETAIRE', 'CHEF_ELEVAGE')")
     public ResponseEntity<BatimentResponse> createBatiment(
             @PathVariable Long fermeId,
             @Valid @RequestBody BatimentRequest request
@@ -44,7 +44,7 @@ public class ElevageController {
     }
 
     @PutMapping("/api/fermes/{fermeId}/batiments/{batimentId}/update")
-    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'PROPRIETAIRE', 'CHEF_ELEVAGE', 'SUPER_ADMIN')")
+    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'PROPRIETAIRE', 'CHEF_ELEVAGE')")
     public ResponseEntity<BatimentResponse> updateBatiment(
             @PathVariable Long fermeId,
             @PathVariable Long batimentId,
@@ -54,7 +54,7 @@ public class ElevageController {
     }
 
     @PostMapping("/api/fermes/{fermeId}/lots/creer")
-    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'PROPRIETAIRE', 'CHEF_ELEVAGE', 'SUPER_ADMIN')")
+    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'PROPRIETAIRE', 'CHEF_ELEVAGE')")
     public ResponseEntity<LotResponse> createLot(
             @PathVariable Long fermeId,
             @Valid @RequestBody CreateLotRequest request,
@@ -81,7 +81,7 @@ public class ElevageController {
     }
 
     @PatchMapping("/api/fermes/{fermeId}/lots/{lotId}/phase")
-    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'PROPRIETAIRE', 'CHEF_ELEVAGE', 'SUPER_ADMIN')")
+    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'PROPRIETAIRE', 'CHEF_ELEVAGE')")
     public ResponseEntity<LotResponse> updatePhaseLot(
             @PathVariable Long fermeId,
             @PathVariable Long lotId,
@@ -93,7 +93,7 @@ public class ElevageController {
     }
 
     @PostMapping("/api/fermes/{fermeId}/lots/{lotId}/cloturer")
-    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'PROPRIETAIRE', 'SUPER_ADMIN')")
+    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'PROPRIETAIRE')")
     public ResponseEntity<LotResponse> cloturerLot(
             @PathVariable Long fermeId,
             @PathVariable Long lotId,

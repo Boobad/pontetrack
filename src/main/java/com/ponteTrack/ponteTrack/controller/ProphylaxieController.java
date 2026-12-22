@@ -25,7 +25,7 @@ public class ProphylaxieController {
     private final ProphylaxieService prophylaxieService;
 
     @PostMapping("/prophylaxie/creer")
-    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'CHEF_ELEVAGE', 'PROPRIETAIRE', 'SUPER_ADMIN')")
+    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'CHEF_ELEVAGE', 'PROPRIETAIRE')")
     public ResponseEntity<ProphylaxieResponse> planifier(
             @PathVariable Long fermeId,
             @Valid @RequestBody CreateProphylaxieRequest request
@@ -43,7 +43,7 @@ public class ProphylaxieController {
     }
 
     @PutMapping("/prophylaxie/{interventionId}/executer")
-    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'CHEF_ELEVAGE', 'PROPRIETAIRE', 'SUPER_ADMIN')")
+    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'CHEF_ELEVAGE', 'PROPRIETAIRE')")
     public ResponseEntity<ProphylaxieResponse> executer(
             @PathVariable Long fermeId,
             @PathVariable Long interventionId,
@@ -54,7 +54,7 @@ public class ProphylaxieController {
     }
 
     @PatchMapping("/prophylaxie/{interventionId}/annuler")
-    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'CHEF_ELEVAGE', 'PROPRIETAIRE', 'SUPER_ADMIN')")
+    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'CHEF_ELEVAGE', 'PROPRIETAIRE')")
     public ResponseEntity<ProphylaxieResponse> annuler(
             @PathVariable Long fermeId,
             @PathVariable Long interventionId
@@ -63,7 +63,7 @@ public class ProphylaxieController {
     }
 
     @PostMapping("/prophylaxie/verifier-rappels")
-    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'CHEF_ELEVAGE', 'PROPRIETAIRE', 'SUPER_ADMIN')")
+    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'CHEF_ELEVAGE', 'PROPRIETAIRE')")
     public ResponseEntity<Map<String, Object>> verifierRappels(@PathVariable Long fermeId) {
         int nb = prophylaxieService.genererRappelsAutomatiques(fermeId);
         return ResponseEntity.ok(Map.of(

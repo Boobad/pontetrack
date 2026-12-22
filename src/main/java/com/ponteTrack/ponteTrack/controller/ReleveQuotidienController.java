@@ -29,7 +29,7 @@ public class ReleveQuotidienController {
     private final ReleveQuotidienService releveQuotidienService;
 
     @PostMapping("/releves/creer")
-    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'AGENT_TERRAIN', 'CHEF_ELEVAGE', 'PROPRIETAIRE', 'SUPER_ADMIN')")
+    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'AGENT_TERRAIN', 'CHEF_ELEVAGE', 'PROPRIETAIRE')")
     public ResponseEntity<ReleveResponse> createReleve(
             @PathVariable Long fermeId,
             @Valid @RequestBody CreateReleveRequest request,
@@ -40,7 +40,7 @@ public class ReleveQuotidienController {
     }
 
     @PostMapping("/releves/sync")
-    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'AGENT_TERRAIN', 'CHEF_ELEVAGE', 'PROPRIETAIRE', 'SUPER_ADMIN')")
+    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'AGENT_TERRAIN', 'CHEF_ELEVAGE', 'PROPRIETAIRE')")
     public ResponseEntity<SyncRelevesResponse> syncReleves(
             @PathVariable Long fermeId,
             @Valid @RequestBody SyncRelevesRequest request,

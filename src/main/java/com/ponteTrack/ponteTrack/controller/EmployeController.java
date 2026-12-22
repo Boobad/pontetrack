@@ -30,7 +30,7 @@ public class EmployeController {
     private final EmployeService employeService;
 
     @PostMapping("/employes/creer")
-    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'PROPRIETAIRE', 'SUPER_ADMIN')")
+    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'PROPRIETAIRE')")
     public ResponseEntity<EmployeResponse> createEmploye(
             @PathVariable Long fermeId,
             @Valid @RequestBody CreateEmployeRequest request,
@@ -42,13 +42,13 @@ public class EmployeController {
     }
 
     @GetMapping("/employes/liste")
-    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'PROPRIETAIRE', 'SUPER_ADMIN')")
+    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'PROPRIETAIRE')")
     public ResponseEntity<List<EmployeResponse>> listEmployes(@PathVariable Long fermeId) {
         return ResponseEntity.ok(employeService.listEmployes(fermeId));
     }
 
     @PutMapping("/employes/{employeId}/update")
-    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'PROPRIETAIRE', 'SUPER_ADMIN')")
+    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'PROPRIETAIRE')")
     public ResponseEntity<EmployeResponse> updateEmploye(
             @PathVariable Long fermeId,
             @PathVariable Long employeId,
@@ -60,7 +60,7 @@ public class EmployeController {
     }
 
     @PatchMapping("/employes/{employeId}/statut")
-    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'PROPRIETAIRE', 'SUPER_ADMIN')")
+    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'PROPRIETAIRE')")
     public ResponseEntity<EmployeResponse> updateStatutEmploye(
             @PathVariable Long fermeId,
             @PathVariable Long employeId,
@@ -74,7 +74,7 @@ public class EmployeController {
     }
 
     @GetMapping("/audit/liste")
-    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'PROPRIETAIRE', 'SUPER_ADMIN')")
+    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'PROPRIETAIRE')")
     public ResponseEntity<Page<JournalAuditResponse>> getAuditFerme(
             @PathVariable Long fermeId,
             @RequestParam(defaultValue = "0") int page,
