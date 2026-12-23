@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Optional;
 
 public interface ClientRepository extends JpaRepository<Client, Long> {
+    List<Client> findByFermeIdOrderByNomAsc(Long fermeId);
     List<Client> findByFermeIdAndActifTrueOrderByNomAsc(Long fermeId);
     List<Client> findByFermeIdAndEncoursCreditGreaterThanOrderByEncoursCreditDesc(Long fermeId, BigDecimal zero);
     Optional<Client> findByIdAndFermeId(Long id, Long fermeId);
