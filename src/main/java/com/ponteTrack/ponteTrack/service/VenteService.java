@@ -275,13 +275,14 @@ public class VenteService {
         Utilisateur acteur = utilisateurRepository.findById(currentUser.getId())
                 .orElseThrow(() -> ApiException.notFound("Utilisateur introuvable."));
 
+        Ferme ferme = vente.getFerme();
         String ancienEtat = "statut=" + vente.getStatut() + ", net=" + vente.getMontantNet() + ", reste=" + vente.getResteAPayer();
 
         // 1. Remettre les œufs en stock
         for (LigneVente ligne : vente.getLignes()) {
             StockOeuf stock = stockOeufRepository.findByFermeIdAndCategorie(fermeId, ligne.getCategorieOeuf())
                     .orElseGet(() -> stockOeufRepository.save(StockOeuf.builder()
-                            .ferme(vente.getFerme())
+                            .ferme(ferme)
                             .categorie(ligne.getCategorieOeuf())
                             .quantiteUnites(0)
                             .build()));
