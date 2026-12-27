@@ -55,12 +55,12 @@ public class ElevageService {
 
     public static String libelleTrancheAge(int ageSemaines) {
         if (ageSemaines < 4) {
-            return "moins d'1 mois (×4)";
+            return "moins d'1 mois";
         }
         if (ageSemaines < 8) {
-            return "entre 1 et 2 mois (×2)";
+            return "entre 1 et 2 mois";
         }
-        return "2 mois et plus (×1, capacité adulte)";
+        return "2 mois et plus";
     }
 
     // =========================================================================
@@ -476,18 +476,15 @@ public class ElevageService {
                 String titre;
                 String message;
                 if (ageActuel < 8) {
-                    titre = "Séparation urgente (1 mois) : " + lot.getCodeLot() + " (" + bat.getCode() + ")";
-                    message = "Le lot " + lot.getCodeLot() + " a " + ageActuel + " semaines avec "
-                            + totalBat + " poussins dans " + bat.getNom()
-                            + " (max autorisé entre 1 et 2 mois : " + capActuelle
-                            + "). Séparez les poussins en 2 en transférant au moins "
-                            + surplus + " poussins vers un autre bâtiment.";
+                    titre = "Séparer les poussins : " + lot.getCodeLot() + " (" + bat.getCode() + ")";
+                    message = "Les poussins de " + bat.getNom() + " ont maintenant " + ageActuel
+                            + " semaines. Ce poulailler est trop plein : transférez au moins "
+                            + surplus + " poussins vers un autre poulailler.";
                 } else {
-                    titre = "Capacité max dépassée (2 mois+) : " + lot.getCodeLot() + " (" + bat.getCode() + ")";
-                    message = "Le lot " + lot.getCodeLot() + " a " + ageActuel + " semaines (2 mois et +) avec "
-                            + totalBat + " sujets dans " + bat.getNom()
-                            + ", au-dessus de la capacité maximale adulte (" + capAdulte
-                            + "). Veuillez transférer au moins " + surplus + " sujets vers un autre bâtiment.";
+                    titre = "Poulailler trop plein : " + lot.getCodeLot() + " (" + bat.getCode() + ")";
+                    message = "Les poules de " + bat.getNom() + " ont dépassé 2 mois. "
+                            + "Ce poulailler peut garder au maximum " + capAdulte
+                            + " poules : transférez au moins " + surplus + " poules vers un autre poulailler.";
                 }
 
                 if (!alerteRepository.existsByFermeIdAndTypeAndTitreAndLueFalse(
@@ -505,12 +502,10 @@ public class ElevageService {
             } else if (ageActuel >= 5 && ageActuel < 8 && totalBat > capAdulte) {
                 // Rappel préventif entre 5 et 7 semaines avant l'échéance des 2 mois (8 sem.)
                 int aTransferer = totalBat - capAdulte;
-                String titre = "Préparer séparation (2 mois) : " + lot.getCodeLot() + " (" + bat.getCode() + ")";
-                String message = "Le lot " + lot.getCodeLot() + " a " + ageActuel + " semaines ("
-                        + totalBat + " poussins dans " + bat.getNom()
-                        + "). Dès 8 semaines (2 mois), ce bâtiment ne devra pas dépasser "
-                        + capAdulte + " sujets : prévoyez le transfert d'au moins "
-                        + aTransferer + " sujets.";
+                String titre = "Bientôt séparer : " + lot.getCodeLot() + " (" + bat.getCode() + ")";
+                String message = "Les poussins de " + bat.getNom() + " approchent les 2 mois. "
+                        + "Prévoyez bientôt de transférer au moins " + aTransferer
+                        + " poussins vers un autre poulailler (maximum " + capAdulte + " poules adultes).";
 
                 if (!alerteRepository.existsByFermeIdAndTypeAndTitreAndLueFalse(
                         lot.getFerme().getId(), TypeAlerte.SURPEUPLEMENT_LOT, titre)) {
@@ -548,14 +543,15 @@ public class ElevageService {
         int totalApresAjout = occupantsActuels + nouveauxSujets;
         if (totalApresAjout > capAutorisee) {
             int placesRestantes = Math.max(0, capAutorisee - occupantsActuels);
+            String animal = ageSemaines < 8 ? "poussins" : "poules";
             throw ApiException.badRequest(
-                    "Capacité dépassée pour le bâtiment " + batiment.getCode() + " (" + batiment.getNom() + ") : "
-                            + "à " + ageSemaines + " semaine(s) [" + libelleTrancheAge(ageSemaines) + "], "
-                            + "la capacité maximale autorisée est de " + capAutorisee + " sujets "
-                            + "(capacité adulte : " + capAdulte + "). "
-                            + (occupantsActuels > 0
-                                    ? "Il y a déjà " + occupantsActuels + " sujets présents (reste " + placesRestantes + " places)."
-                                    : "Vous essayez d'enregistrer " + nouveauxSujets + " sujets.")
+                    occupantsActuels > 0
+                            ? "Trop de " + animal + " pour " + batiment.getNom()
+                                    + " : il reste seulement " + placesRestantes
+                                    + " places disponibles à cet âge. Réduisez le nombre ou choisissez un autre poulailler."
+                            : "Trop de " + animal + " pour " + batiment.getNom()
+                                    + " : à cet âge, ce poulailler peut accueillir au maximum " + capAutorisee
+                                    + " " + animal + ". Réduisez le nombre ou utilisez un autre poulailler."
             );
         }
     }
@@ -617,12 +613,12 @@ public class ElevageService {
                 alerteCapacite = true;
                 int surplus = occupantsBatiment - capActuelle;
                 messageCapacite = ageActuel < 8
-                        ? "Séparation requise (1 mois+) : transférez au moins " + surplus + " poussins (max " + capActuelle + ")"
-                        : "Capacité adulte dépassée (2 mois+) : transférez au moins " + surplus + " sujets (max " + capAdulte + ")";
+                        ? "Poulailler trop plein : transférez au moins " + surplus + " poussins dans un autre poulailler."
+                        : "Poulailler trop plein : transférez au moins " + surplus + " poules dans un autre poulailler.";
             } else if (ageActuel >= 5 && ageActuel < 8 && occupantsBatiment > capAdulte) {
                 alerteCapacite = true;
-                messageCapacite = "À 8 sem. (2 mois), max " + capAdulte + " sujets — prévoyez de transférer "
-                        + (occupantsBatiment - capAdulte) + " poussins";
+                messageCapacite = "Bientôt 2 mois : prévoyez de transférer "
+                        + (occupantsBatiment - capAdulte) + " poussins dans un autre poulailler.";
             }
         }
 
