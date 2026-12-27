@@ -53,9 +53,9 @@ public class DashboardService {
                 .toList();
         List<ReleveQuotidien> sourceTp = !relevesJour.isEmpty() ? relevesJour : releves7j;
 
-        BigDecimal tpMoyen = average(sourceTp.stream().map(ReleveQuotidien::getTauxPontePct).toList());
-        BigDecimal tmMoyen7j = average(releves7j.stream().map(ReleveQuotidien::getTauxMortalitePct).toList());
-        BigDecimal consoMoyenne = average(sourceTp.stream().map(ReleveQuotidien::getConsoParSujetG).toList());
+        BigDecimal tpMoyen = averageDailyTauxPonte(sourceTp);
+        BigDecimal tmMoyen7j = averageDailyMortalite(releves7j);
+        BigDecimal consoMoyenne = averageDailyConsoG(sourceTp);
 
         int oeufsCommUnites = stockOeufRepository.findByFermeIdAndCategorie(fermeId, CategorieOeuf.COMMERCIALISABLE)
                 .map(StockOeuf::getQuantiteUnites)
@@ -152,8 +152,8 @@ public class DashboardService {
             int sem = entry.getKey();
             List<ReleveQuotidien> list = entry.getValue();
 
-            BigDecimal tpReel = average(list.stream().map(ReleveQuotidien::getTauxPontePct).toList());
-            BigDecimal consoReelle = average(list.stream().map(ReleveQuotidien::getConsoParSujetG).toList());
+            BigDecimal tpReel = averageDailyTauxPonte(list);
+            BigDecimal consoReelle = averageDailyConsoG(list);
             long oeufsSem = list.stream()
                     .mapToLong(r -> r.getOeufsCommercialisables() + r.getOeufsFelesCasses()
                             + r.getOeufsSales() + r.getOeufsPetits())
@@ -223,6 +223,70 @@ public class DashboardService {
             }
         }
         return best;
+    }
+
+    /**
+     * Agrège les passages multiples (Matin, Midi, Soir) d'un même lot sur la même journée
+     * afin de calculer le vrai taux de ponte journalier cumulé.
+     */
+    private BigDecimal averageDailyTauxPonte(List<ReleveQuotidien> releves) {
+        if (releves == null || releves.isEmpty()) return BigDecimal.ZERO;
+        Map<String, List<ReleveQuotidien>> byLotDay = groupByLotAndDay(releves);
+        List<BigDecimal> dailyRates = new ArrayList<>();
+        for (List<ReleveQuotidien> dayEntries : byLotDay.values()) {
+            long totalOeufs = dayEntries.stream()
+                    .mapToLong(r -> r.getOeufsCommercialisables() + r.getOeufsFelesCasses()
+                            + r.getOeufsSales() + r.getOeufsPetits())
+                    .sum();
+            int effectif = dayEntries.get(0).getLot().getEffectifPresent();
+            if (effectif > 0) {
+                dailyRates.add(BigDecimal.valueOf(totalOeufs).multiply(CENT)
+                        .divide(BigDecimal.valueOf(effectif), 2, RoundingMode.HALF_UP));
+            }
+        }
+        return average(dailyRates);
+    }
+
+    private BigDecimal averageDailyMortalite(List<ReleveQuotidien> releves) {
+        if (releves == null || releves.isEmpty()) return BigDecimal.ZERO;
+        Map<String, List<ReleveQuotidien>> byLotDay = groupByLotAndDay(releves);
+        List<BigDecimal> dailyRates = new ArrayList<>();
+        for (List<ReleveQuotidien> dayEntries : byLotDay.values()) {
+            int totalMorts = dayEntries.stream().mapToInt(ReleveQuotidien::getNbMorts).sum();
+            int effectif = dayEntries.get(0).getLot().getEffectifPresent();
+            if (effectif > 0) {
+                dailyRates.add(BigDecimal.valueOf(totalMorts).multiply(CENT)
+                        .divide(BigDecimal.valueOf(effectif), 2, RoundingMode.HALF_UP));
+            }
+        }
+        return average(dailyRates);
+    }
+
+    private BigDecimal averageDailyConsoG(List<ReleveQuotidien> releves) {
+        if (releves == null || releves.isEmpty()) return BigDecimal.ZERO;
+        Map<String, List<ReleveQuotidien>> byLotDay = groupByLotAndDay(releves);
+        List<BigDecimal> dailyConso = new ArrayList<>();
+        for (List<ReleveQuotidien> dayEntries : byLotDay.values()) {
+            BigDecimal totalKg = dayEntries.stream()
+                    .map(ReleveQuotidien::getQuantiteAlimentKg)
+                    .filter(Objects::nonNull)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            int effectif = dayEntries.get(0).getLot().getEffectifPresent();
+            if (effectif > 0) {
+                dailyConso.add(totalKg.multiply(BigDecimal.valueOf(1000))
+                        .divide(BigDecimal.valueOf(effectif), 2, RoundingMode.HALF_UP));
+            }
+        }
+        return average(dailyConso);
+    }
+
+    private Map<String, List<ReleveQuotidien>> groupByLotAndDay(List<ReleveQuotidien> releves) {
+        Map<String, List<ReleveQuotidien>> map = new LinkedHashMap<>();
+        for (ReleveQuotidien r : releves) {
+            String key = r.getLot().getId() + "|" + r.getDateReleve();
+            map.computeIfAbsent(key, k -> new ArrayList<>()).add(r);
+        }
+        return map;
     }
 
     private BigDecimal average(List<BigDecimal> values) {

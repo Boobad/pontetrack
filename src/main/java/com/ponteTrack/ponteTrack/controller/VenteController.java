@@ -33,7 +33,7 @@ public class VenteController {
     // -------------------------------------------------------------------------
 
     @PostMapping("/clients/creer")
-    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'COMMERCIAL', 'PROPRIETAIRE')")
+    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'COMMERCIAL')")
     public ResponseEntity<ClientResponse> createClient(
             @PathVariable Long fermeId,
             @Valid @RequestBody ClientRequest request
@@ -51,7 +51,7 @@ public class VenteController {
     }
 
     @PutMapping("/clients/{clientId}/update")
-    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'COMMERCIAL', 'PROPRIETAIRE')")
+    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'COMMERCIAL')")
     public ResponseEntity<ClientResponse> updateClient(
             @PathVariable Long fermeId,
             @PathVariable Long clientId,
@@ -61,7 +61,7 @@ public class VenteController {
     }
 
     @PatchMapping("/clients/{clientId}/statut")
-    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'COMMERCIAL', 'PROPRIETAIRE')")
+    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'COMMERCIAL')")
     public ResponseEntity<ClientResponse> updateStatutClient(
             @PathVariable Long fermeId,
             @PathVariable Long clientId,
@@ -75,7 +75,7 @@ public class VenteController {
     // -------------------------------------------------------------------------
 
     @PostMapping("/ventes/creer")
-    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'COMMERCIAL', 'PROPRIETAIRE')")
+    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'COMMERCIAL')")
     public ResponseEntity<VenteResponse> createVente(
             @PathVariable Long fermeId,
             @Valid @RequestBody CreateVenteRequest request,
@@ -103,7 +103,7 @@ public class VenteController {
     }
 
     @PostMapping("/ventes/{venteId}/annuler")
-    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'COMMERCIAL', 'PROPRIETAIRE')")
+    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'COMMERCIAL')")
     public ResponseEntity<VenteResponse> annulerVente(
             @PathVariable Long fermeId,
             @PathVariable Long venteId,
@@ -132,7 +132,7 @@ public class VenteController {
     // -------------------------------------------------------------------------
 
     @PostMapping("/ventes/{venteId}/paiements/creer")
-    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'COMMERCIAL', 'PROPRIETAIRE')")
+    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'COMMERCIAL')")
     public ResponseEntity<PaiementResponse> enregistrerPaiement(
             @PathVariable Long fermeId,
             @PathVariable Long venteId,

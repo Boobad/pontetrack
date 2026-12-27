@@ -41,6 +41,10 @@ public class StockAliment {
     @Builder.Default
     private BigDecimal prixUnitaireKg = BigDecimal.ZERO;
 
+    @Column(name = "est_matiere_premiere", nullable = false)
+    @Builder.Default
+    private boolean estMatierePremiere = false;
+
     public boolean estCritique() {
         return this.quantiteActuelleKg.compareTo(this.seuilCritiqueKg) <= 0;
     }

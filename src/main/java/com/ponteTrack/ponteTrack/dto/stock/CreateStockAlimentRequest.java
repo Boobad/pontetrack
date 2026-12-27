@@ -20,6 +20,8 @@ public record CreateStockAlimentRequest(
         BigDecimal seuilCritiqueKg,
 
         @DecimalMin(value = "0.00", message = "Le prix unitaire au kg ne peut pas être négatif.")
-        BigDecimal prixUnitaireKg
+        BigDecimal prixUnitaireKg,
+
+        Boolean estMatierePremiere
 ) {
 }

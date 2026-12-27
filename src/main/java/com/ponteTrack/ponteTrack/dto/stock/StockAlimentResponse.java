@@ -9,6 +9,7 @@ public record StockAlimentResponse(
         BigDecimal quantiteActuelleKg,
         BigDecimal seuilCritiqueKg,
         BigDecimal prixUnitaireKg,
+        boolean estMatierePremiere,
         boolean stockCritique
 ) {
 }

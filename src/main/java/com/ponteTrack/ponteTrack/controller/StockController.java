@@ -71,6 +71,19 @@ public class StockController {
         );
     }
 
+    @PostMapping("/aliments/fabriquer-melange")
+    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'CHEF_ELEVAGE')")
+    public ResponseEntity<StockAlimentResponse> fabriquerMelange(
+            @PathVariable Long fermeId,
+            @Valid @RequestBody FabriquerMelangeRequest request,
+            @AuthenticationPrincipal CustomUserDetails currentUser,
+            HttpServletRequest httpRequest
+    ) {
+        return ResponseEntity.ok(
+                stockService.fabriquerMelange(fermeId, request, currentUser, httpRequest)
+        );
+    }
+
     @GetMapping("/aliments/{stockId}/mouvements/liste")
     @PreAuthorize("@tenantSecurity.canAccessFerme(#fermeId)")
     public ResponseEntity<List<MouvementStockAlimentResponse>> listMouvementsAliment(

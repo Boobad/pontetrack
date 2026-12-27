@@ -59,6 +59,7 @@ public class StockService {
                 .quantiteActuelleKg(qteInit)
                 .seuilCritiqueKg(request.seuilCritiqueKg())
                 .prixUnitaireKg(prixKg)
+                .estMatierePremiere(Boolean.TRUE.equals(request.estMatierePremiere()))
                 .build();
         stock = stockAlimentRepository.save(stock);
 
@@ -183,6 +184,120 @@ public class StockService {
 
         checkAndAlertStockCritique(stock);
         return toStockAlimentResponse(stock);
+    }
+
+    @Transactional
+    public StockAlimentResponse fabriquerMelange(
+            Long fermeId,
+            FabriquerMelangeRequest request,
+            CustomUserDetails currentUser,
+            HttpServletRequest httpRequest
+    ) {
+        Ferme ferme = fermeRepository.findById(fermeId)
+                .orElseThrow(() -> ApiException.notFound("Ferme introuvable."));
+
+        List<FabriquerMelangeRequest.IngredientStockItem> ingStock =
+                request.ingredientsStock() != null ? request.ingredientsStock() : List.of();
+        List<FabriquerMelangeRequest.IngredientSupplementaireItem> ingExtra =
+                request.ingredientsSupplementaires() != null ? request.ingredientsSupplementaires() : List.of();
+
+        if (ingStock.isEmpty() && ingExtra.isEmpty()) {
+            throw ApiException.badRequest("Sélectionnez au moins un ingrédient pour fabriquer un mélange.");
+        }
+
+        boolean hasTargetId = request.targetAlimentId() != null;
+        boolean hasNewName = request.nouveauNomAliment() != null && !request.nouveauNomAliment().isBlank();
+        if (!hasTargetId && !hasNewName) {
+            throw ApiException.badRequest("Choisissez un aliment existant ou saisissez un nouveau nom d'aliment.");
+        }
+
+        Utilisateur auteur = loadActor(currentUser);
+        BigDecimal totalFabriqueKg = BigDecimal.ZERO;
+        StringBuilder details = new StringBuilder();
+
+        // 1. Déduire chaque matière première prise dans le magasin
+        for (FabriquerMelangeRequest.IngredientStockItem item : ingStock) {
+            StockAliment mp = stockAlimentRepository.findByIdAndFermeId(item.alimentId(), fermeId)
+                    .orElseThrow(() -> ApiException.notFound("Matière première introuvable (#" + item.alimentId() + ")."));
+
+            if (mp.getQuantiteActuelleKg().compareTo(item.quantiteKg()) < 0) {
+                throw ApiException.badRequest(
+                        "Stock insuffisant pour '" + mp.getTypeAliment() + "' (disponible : "
+                                + mp.getQuantiteActuelleKg() + " kg, demandé : " + item.quantiteKg() + " kg)."
+                );
+            }
+
+            mp.setQuantiteActuelleKg(mp.getQuantiteActuelleKg().subtract(item.quantiteKg()));
+            stockAlimentRepository.save(mp);
+
+            mouvementStockAlimentRepository.save(MouvementStockAliment.builder()
+                    .stockAliment(mp)
+                    .auteur(auteur)
+                    .type(TypeMouvementAliment.SORTIE_MELANGE)
+                    .quantiteKg(item.quantiteKg().negate())
+                    .motif("Prélèvement pour mélange maison")
+                    .build());
+
+            checkAndAlertStockCritique(mp);
+            totalFabriqueKg = totalFabriqueKg.add(item.quantiteKg());
+            if (!details.isEmpty()) details.append(", ");
+            details.append(mp.getTypeAliment()).append(" -").append(item.quantiteKg()).append(" kg");
+        }
+
+        // 2. Additionner les éventuels ingrédients supplémentaires saisis librement
+        for (FabriquerMelangeRequest.IngredientSupplementaireItem extra : ingExtra) {
+            totalFabriqueKg = totalFabriqueKg.add(extra.quantiteKg());
+            if (!details.isEmpty()) details.append(", ");
+            details.append(extra.nom().trim()).append(" (").append(extra.quantiteKg()).append(" kg)");
+        }
+
+        // 3. Créditer l'aliment prêt existant ou créer le nouvel aliment prêt
+        final BigDecimal poidsTotalFinal = totalFabriqueKg;
+        StockAliment cible;
+        if (hasTargetId) {
+            cible = stockAlimentRepository.findByIdAndFermeId(request.targetAlimentId(), fermeId)
+                    .orElseThrow(() -> ApiException.notFound("Aliment cible introuvable dans cette ferme."));
+            cible.setQuantiteActuelleKg(cible.getQuantiteActuelleKg().add(poidsTotalFinal));
+            cible = stockAlimentRepository.save(cible);
+        } else {
+            String nouveauNom = request.nouveauNomAliment().trim();
+            cible = stockAlimentRepository.findByFermeIdAndTypeAlimentIgnoreCase(fermeId, nouveauNom)
+                    .map(existing -> {
+                        existing.setQuantiteActuelleKg(existing.getQuantiteActuelleKg().add(poidsTotalFinal));
+                        return stockAlimentRepository.save(existing);
+                    })
+                    .orElseGet(() -> stockAlimentRepository.save(StockAliment.builder()
+                            .ferme(ferme)
+                            .typeAliment(nouveauNom)
+                            .quantiteActuelleKg(poidsTotalFinal)
+                            .seuilCritiqueKg(request.seuilCritiqueKg() != null
+                                    ? request.seuilCritiqueKg()
+                                    : BigDecimal.valueOf(300))
+                            .prixUnitaireKg(BigDecimal.ZERO)
+                            .estMatierePremiere(false)
+                            .build()));
+        }
+
+        mouvementStockAlimentRepository.save(MouvementStockAliment.builder()
+                .stockAliment(cible)
+                .auteur(auteur)
+                .type(TypeMouvementAliment.ENTREE_MELANGE)
+                .quantiteKg(totalFabriqueKg)
+                .motif("Mélange maison : " + details)
+                .build());
+
+        auditService.enregistrer(
+                ferme,
+                auteur,
+                "MELANGE_ALIMENT_FABRIQUE",
+                "StockAliment",
+                cible.getId(),
+                details.toString(),
+                cible.getTypeAliment() + " +" + totalFabriqueKg + " kg (solde : " + cible.getQuantiteActuelleKg() + " kg)",
+                ClientIpResolver.resolve(httpRequest)
+        );
+
+        return toStockAlimentResponse(cible);
     }
 
     @Transactional(readOnly = true)
@@ -370,6 +485,7 @@ public class StockService {
                 s.getQuantiteActuelleKg(),
                 s.getSeuilCritiqueKg(),
                 s.getPrixUnitaireKg(),
+                s.isEstMatierePremiere(),
                 s.estCritique()
         );
     }
