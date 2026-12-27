@@ -92,6 +92,18 @@ public class ElevageController {
         return ResponseEntity.ok(elevageService.updatePhaseLot(fermeId, lotId, request, currentUser, httpRequest));
     }
 
+    @PostMapping("/api/fermes/{fermeId}/lots/{lotId}/transferer")
+    @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'PROPRIETAIRE', 'CHEF_ELEVAGE')")
+    public ResponseEntity<TransfertLotResponse> transfererLot(
+            @PathVariable Long fermeId,
+            @PathVariable Long lotId,
+            @Valid @RequestBody TransfertLotRequest request,
+            @AuthenticationPrincipal CustomUserDetails currentUser,
+            HttpServletRequest httpRequest
+    ) {
+        return ResponseEntity.ok(elevageService.transfererLot(fermeId, lotId, request, currentUser, httpRequest));
+    }
+
     @PostMapping("/api/fermes/{fermeId}/lots/{lotId}/cloturer")
     @PreAuthorize("@tenantSecurity.hasFermeRole(#fermeId, 'PROPRIETAIRE')")
     public ResponseEntity<LotResponse> cloturerLot(

@@ -1,5 +1,6 @@
 package com.ponteTrack.ponteTrack.config;
 
+import com.ponteTrack.ponteTrack.service.ElevageService;
 import com.ponteTrack.ponteTrack.service.ProphylaxieService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -7,7 +8,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * Tâche planifiée quotidienne (06h00) générant les rappels sanitaires J-2 et Jour J (Module 4).
+ * Tâche planifiée quotidienne (06h00) générant les rappels sanitaires J-2 / Jour J
+ * et les alertes de séparation / capacité des bâtiments selon l'âge des poussins.
  */
 @Slf4j
 @Component
@@ -15,12 +17,18 @@ import org.springframework.stereotype.Component;
 public class ProphylaxieReminderScheduler {
 
     private final ProphylaxieService prophylaxieService;
+    private final ElevageService elevageService;
 
     @Scheduled(cron = "0 0 6 * * *")
     public void verifierRappelsProphylaxie() {
         int count = prophylaxieService.genererRappelsAutomatiques(null);
         if (count > 0) {
             log.info("Rappels prophylaxie automatiques générés : {} alerte(s).", count);
+        }
+
+        int capAlertes = elevageService.verifierAlertesCapacite(null);
+        if (capAlertes > 0) {
+            log.info("Alertes de capacité / séparation poussins générées : {} alerte(s).", capAlertes);
         }
     }
 }
