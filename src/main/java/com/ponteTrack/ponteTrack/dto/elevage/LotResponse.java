@@ -23,6 +23,8 @@ public record LotResponse(
         Integer effectifPresent,
         Integer ageInitialSemaines,
         Integer ageActuelSemaines,
+        Integer ageInitialJours,
+        Integer ageActuelJours,
         String fournisseur,
         BigDecimal coutAchat,
         PhaseLot phase,

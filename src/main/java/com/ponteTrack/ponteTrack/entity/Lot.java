@@ -53,6 +53,20 @@ public class Lot {
     @Column(name = "age_initial_semaines", nullable = false)
     private Integer ageInitialSemaines;
 
+    /**
+     * Âge initial exact en jours à l'arrivée (ex: 1, 2, 3, 4, 6 jours pour des poussins d'un jour,
+     * ou 126 jours pour 18 semaines). Nullable pour compatibilité avec les anciennes lignes en base.
+     */
+    @Column(name = "age_initial_jours")
+    private Integer ageInitialJours;
+
+    public int getAgeInitialJoursEffectif() {
+        if (ageInitialJours != null) {
+            return Math.max(0, ageInitialJours);
+        }
+        return ageInitialSemaines != null ? Math.max(0, ageInitialSemaines) * 7 : 0;
+    }
+
     @Column(length = 150)
     private String fournisseur;
 

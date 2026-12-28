@@ -161,8 +161,16 @@ public class ElevageService {
             throw ApiException.conflict("Impossible de créer un lot dans un bâtiment en maintenance / nettoyage.");
         }
 
-        int ageInitial = request.ageInitialSemaines();
-        int ageActuelEstime = calculerAgeActuel(request.dateArrivee(), ageInitial, null);
+        if (request.ageInitialSemaines() == null && request.ageInitialJours() == null) {
+            throw ApiException.badRequest("Veuillez renseigner l'âge initial du lot (en jours ou en semaines).");
+        }
+        int semSaisies = request.ageInitialSemaines() != null ? request.ageInitialSemaines() : 0;
+        int joursSaisis = request.ageInitialJours() != null ? request.ageInitialJours() : 0;
+        int totalJoursInitiaux = (semSaisies * 7) + joursSaisis;
+        int ageInitialSemaines = totalJoursInitiaux / 7;
+
+        int ageActuelJoursEstime = calculerAgeActuelJours(request.dateArrivee(), totalJoursInitiaux, null);
+        int ageActuelEstime = ageActuelJoursEstime / 7;
         verifierCapaciteBatimentPourAjout(batiment, request.effectifInitial(), ageActuelEstime);
 
         Souche souche = soucheRepository.findById(request.soucheId())
@@ -181,7 +189,8 @@ public class ElevageService {
                 .dateArrivee(request.dateArrivee())
                 .effectifInitial(request.effectifInitial())
                 .effectifPresent(request.effectifInitial())
-                .ageInitialSemaines(ageInitial)
+                .ageInitialSemaines(ageInitialSemaines)
+                .ageInitialJours(totalJoursInitiaux)
                 .fournisseur(request.fournisseur() != null ? request.fournisseur().trim() : null)
                 .coutAchat(request.coutAchat() != null ? request.coutAchat() : BigDecimal.ZERO)
                 .phase(PhaseLot.DEMARRAGE)
@@ -191,6 +200,10 @@ public class ElevageService {
         batiment.setStatut(StatutBatiment.OCCUPE);
         batimentRepository.save(batiment);
 
+        String ageAudit = totalJoursInitiaux < 7
+                ? totalJoursInitiaux + "j"
+                : (ageInitialSemaines + "sem" + (totalJoursInitiaux % 7 > 0 ? " " + (totalJoursInitiaux % 7) + "j" : ""));
+
         auditService.enregistrer(
                 ferme,
                 loadActor(currentUser),
@@ -199,7 +212,7 @@ public class ElevageService {
                 lot.getId(),
                 null,
                 "codeLot=" + lot.getCodeLot() + ", effectif=" + lot.getEffectifInitial()
-                        + ", ageInit=" + ageInitial + "sem, souche=" + souche.getNom(),
+                        + ", ageInit=" + ageAudit + ", souche=" + souche.getNom(),
                 ClientIpResolver.resolve(httpRequest)
         );
 
@@ -248,7 +261,7 @@ public class ElevageService {
             );
         }
 
-        int ageActuel = calculerAgeActuel(lotSource.getDateArrivee(), lotSource.getAgeInitialSemaines(), null);
+        int ageActuel = calculerAgeActuelJours(lotSource.getDateArrivee(), lotSource.getAgeInitialJoursEffectif(), null) / 7;
         verifierCapaciteBatimentPourAjout(batimentDest, quantite, ageActuel);
 
         boolean transfertTotal = (quantite == lotSource.getEffectifPresent());
@@ -298,6 +311,7 @@ public class ElevageService {
                     .effectifInitial(quantite)
                     .effectifPresent(quantite)
                     .ageInitialSemaines(lotSource.getAgeInitialSemaines())
+                    .ageInitialJours(lotSource.getAgeInitialJoursEffectif())
                     .fournisseur(lotSource.getFournisseur())
                     .coutAchat(coutTransfere)
                     .phase(lotSource.getPhase())
@@ -466,7 +480,7 @@ public class ElevageService {
                 continue;
             }
             Batiment bat = lot.getBatiment();
-            int ageActuel = calculerAgeActuel(lot.getDateArrivee(), lot.getAgeInitialSemaines(), null);
+            int ageActuel = calculerAgeActuelJours(lot.getDateArrivee(), lot.getAgeInitialJoursEffectif(), null) / 7;
             int capAdulte = bat.getCapaciteMax();
             int capActuelle = calculerCapaciteAutorisee(capAdulte, ageActuel);
             int totalBat = occParBatiment.getOrDefault(bat.getId(), lot.getEffectifPresent());
@@ -536,7 +550,7 @@ public class ElevageService {
         int occupantsActuels = 0;
         for (Lot present : lotsPresents) {
             occupantsActuels += present.getEffectifPresent();
-            int agePresent = calculerAgeActuel(present.getDateArrivee(), present.getAgeInitialSemaines(), null);
+            int agePresent = calculerAgeActuelJours(present.getDateArrivee(), present.getAgeInitialJoursEffectif(), null) / 7;
             capAutorisee = Math.min(capAutorisee, calculerCapaciteAutorisee(capAdulte, agePresent));
         }
 
@@ -580,10 +594,10 @@ public class ElevageService {
         return codeSource + "-" + System.currentTimeMillis() % 10000;
     }
 
-    private int calculerAgeActuel(LocalDate dateArrivee, int ageInitialSemaines, LocalDate dateCloture) {
+    private int calculerAgeActuelJours(LocalDate dateArrivee, int ageInitialJours, LocalDate dateCloture) {
         LocalDate refDate = dateCloture != null ? dateCloture : LocalDate.now();
-        long weeksElapsed = Math.max(0L, ChronoUnit.WEEKS.between(dateArrivee, refDate));
-        return ageInitialSemaines + (int) weeksElapsed;
+        long daysElapsed = Math.max(0L, ChronoUnit.DAYS.between(dateArrivee, refDate));
+        return ageInitialJours + (int) daysElapsed;
     }
 
     private Utilisateur loadActor(CustomUserDetails details) {
@@ -602,7 +616,9 @@ public class ElevageService {
     }
 
     private LotResponse toLotResponse(Lot l, int occupantsBatiment) {
-        int ageActuel = calculerAgeActuel(l.getDateArrivee(), l.getAgeInitialSemaines(), l.getDateCloture());
+        int ageInitialJours = l.getAgeInitialJoursEffectif();
+        int ageActuelJours = calculerAgeActuelJours(l.getDateArrivee(), ageInitialJours, l.getDateCloture());
+        int ageActuel = ageActuelJours / 7;
         int capAdulte = l.getBatiment().getCapaciteMax();
         int capActuelle = calculerCapaciteAutorisee(capAdulte, ageActuel);
 
@@ -640,6 +656,8 @@ public class ElevageService {
                 l.getEffectifPresent(),
                 l.getAgeInitialSemaines(),
                 ageActuel,
+                ageInitialJours,
+                ageActuelJours,
                 l.getFournisseur(),
                 l.getCoutAchat(),
                 l.getPhase(),

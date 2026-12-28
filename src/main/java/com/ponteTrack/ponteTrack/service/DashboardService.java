@@ -135,8 +135,8 @@ public class DashboardService {
         int totalMorts = 0;
 
         for (ReleveQuotidien r : releves) {
-            long weeks = Math.max(0L, ChronoUnit.WEEKS.between(lot.getDateArrivee(), r.getDateReleve()));
-            int semaineAge = lot.getAgeInitialSemaines() + (int) weeks;
+            long daysElapsed = Math.max(0L, ChronoUnit.DAYS.between(lot.getDateArrivee(), r.getDateReleve()));
+            int semaineAge = (lot.getAgeInitialJoursEffectif() + (int) daysElapsed) / 7;
             parSemaine.computeIfAbsent(semaineAge, k -> new ArrayList<>()).add(r);
 
             totalOeufsProduits += (r.getOeufsCommercialisables()

@@ -27,9 +27,11 @@ public record CreateLotRequest(
         @Min(value = 1, message = "L'effectif initial doit être supérieur à 0.")
         Integer effectifInitial,
 
-        @NotNull(message = "L'âge initial en semaines est obligatoire.")
-        @Min(value = 0, message = "L'âge initial ne peut pas être négatif.")
+        @Min(value = 0, message = "L'âge initial en semaines ne peut pas être négatif.")
         Integer ageInitialSemaines,
+
+        @Min(value = 0, message = "L'âge initial en jours ne peut pas être négatif.")
+        Integer ageInitialJours,
 
         @Size(max = 150)
         String fournisseur,
