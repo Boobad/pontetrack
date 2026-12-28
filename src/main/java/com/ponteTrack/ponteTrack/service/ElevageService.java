@@ -17,11 +17,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 @RequiredArgsConstructor
@@ -35,6 +37,10 @@ public class ElevageService {
     private final AlerteRepository alerteRepository;
     private final UtilisateurRepository utilisateurRepository;
     private final AuditService auditService;
+
+    // Évite de relancer la vérification d'alertes à chaque GET /lots/liste (10 min de cache par ferme)
+    private final Map<Long, Instant> lastCapacityCheckByFerme = new ConcurrentHashMap<>();
+    private static final long CAPACITY_CHECK_COOLDOWN_SECONDS = 600L;
 
     // =========================================================================
     // RÈGLE MÉTIER : CAPACITÉ DYNAMIQUE PAR ÂGE DES SUJETS
@@ -199,6 +205,7 @@ public class ElevageService {
 
         batiment.setStatut(StatutBatiment.OCCUPE);
         batimentRepository.save(batiment);
+        lastCapacityCheckByFerme.remove(fermeId);
 
         String ageAudit = totalJoursInitiaux < 7
                 ? totalJoursInitiaux + "j"
@@ -339,6 +346,7 @@ public class ElevageService {
 
         int occSource = calculerOccupantsBatiment(batimentSource.getId());
         int occDest = calculerOccupantsBatiment(batimentDest.getId());
+        lastCapacityCheckByFerme.remove(fermeId);
 
         return new TransfertLotResponse(
                 toLotResponse(lotSource, occSource),
@@ -351,8 +359,13 @@ public class ElevageService {
 
     @Transactional
     public List<LotResponse> listLots(Long fermeId, boolean actifsSeulement) {
-        // Génère automatiquement les alertes de séparation (1 mois / 2 mois) si nécessaire
-        verifierAlertesCapacite(fermeId);
+        // Génère automatiquement les alertes de séparation (au plus 1 fois toutes les 10 min par ferme)
+        Instant now = Instant.now();
+        Instant lastCheck = lastCapacityCheckByFerme.get(fermeId);
+        if (lastCheck == null || ChronoUnit.SECONDS.between(lastCheck, now) >= CAPACITY_CHECK_COOLDOWN_SECONDS) {
+            verifierAlertesCapacite(fermeId);
+            lastCapacityCheckByFerme.put(fermeId, now);
+        }
 
         List<Lot> lots = actifsSeulement
                 ? lotRepository.findByFermeIdAndPhaseNot(fermeId, PhaseLot.CLOTURE)

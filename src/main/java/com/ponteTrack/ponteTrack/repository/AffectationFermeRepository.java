@@ -2,6 +2,7 @@ package com.ponteTrack.ponteTrack.repository;
 
 import com.ponteTrack.ponteTrack.entity.AffectationFerme;
 import com.ponteTrack.ponteTrack.entity.enums.StatutFerme;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -15,10 +16,13 @@ public interface AffectationFermeRepository extends JpaRepository<AffectationFer
 
     boolean existsByFermeIdAndUtilisateurIdAndActifTrue(Long fermeId, Long utilisateurId);
 
+    @EntityGraph(attributePaths = {"utilisateur"})
     List<AffectationFerme> findByFermeId(Long fermeId);
 
+    @EntityGraph(attributePaths = {"utilisateur"})
     List<AffectationFerme> findByFermeIdAndActifTrue(Long fermeId);
 
+    @EntityGraph(attributePaths = {"ferme"})
     List<AffectationFerme> findByUtilisateurIdAndActifTrue(Long utilisateurId);
 
     @Query("""
