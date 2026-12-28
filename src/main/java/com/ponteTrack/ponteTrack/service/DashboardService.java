@@ -129,8 +129,9 @@ public class DashboardService {
         List<ReleveQuotidien> releves = releveRepository.findByLotIdAndFermeIdOrderByDateReleveDesc(lotId, fermeId);
         List<NormePonte> normes = normePonteRepository.findBySoucheIdOrderBySemaineAgeAsc(lot.getSouche().getId());
 
-        // Grouper les relevés par semaine d'âge du lot
+        // Grouper les relevés par semaine d'âge ET par jour (pour courbes détaillées dès le 1er jour)
         Map<Integer, List<ReleveQuotidien>> parSemaine = new TreeMap<>();
+        Map<LocalDate, List<ReleveQuotidien>> parJour = new TreeMap<>();
         long totalOeufsProduits = 0L;
         int totalMorts = 0;
 
@@ -138,6 +139,7 @@ public class DashboardService {
             long daysElapsed = Math.max(0L, ChronoUnit.DAYS.between(lot.getDateArrivee(), r.getDateReleve()));
             int semaineAge = (lot.getAgeInitialJoursEffectif() + (int) daysElapsed) / 7;
             parSemaine.computeIfAbsent(semaineAge, k -> new ArrayList<>()).add(r);
+            parJour.computeIfAbsent(r.getDateReleve(), k -> new ArrayList<>()).add(r);
 
             totalOeufsProduits += (r.getOeufsCommercialisables()
                     + r.getOeufsFelesCasses()
@@ -146,7 +148,7 @@ public class DashboardService {
             totalMorts += r.getNbMorts();
         }
 
-        // Construire les points comparatifs (Réel vs Norme de la souche)
+        // Construire les points comparatifs par semaine (Réel vs Norme)
         List<CourbePonteLotResponse.PointCourbeSemaine> points = new ArrayList<>();
         for (Map.Entry<Integer, List<ReleveQuotidien>> entry : parSemaine.entrySet()) {
             int sem = entry.getKey();
@@ -161,8 +163,10 @@ public class DashboardService {
             int mortsSem = list.stream().mapToInt(ReleveQuotidien::getNbMorts).sum();
 
             NormePonte norme = findClosestNorme(normes, sem);
-            BigDecimal tpNorme = norme != null ? norme.getTauxPonteNormePct() : null;
-            BigDecimal consoNorme = norme != null ? norme.getConsoNormeG() : null;
+            BigDecimal tpNorme = norme != null
+                    ? norme.getTauxPonteNormePct()
+                    : normeStandardPondeusePct(sem);
+            BigDecimal consoNorme = norme != null ? norme.getConsoNormeG() : BigDecimal.valueOf(115);
             BigDecimal ecart = tpNorme != null ? tpReel.subtract(tpNorme) : null;
 
             points.add(new CourbePonteLotResponse.PointCourbeSemaine(
@@ -176,6 +180,38 @@ public class DashboardService {
                     mortsSem
             ));
         }
+
+        // Construire les points journaliers (30 derniers jours de relevés)
+        List<CourbePonteLotResponse.PointCourbeJour> allDayPoints = new ArrayList<>();
+        for (Map.Entry<LocalDate, List<ReleveQuotidien>> entry : parJour.entrySet()) {
+            LocalDate date = entry.getKey();
+            List<ReleveQuotidien> list = entry.getValue();
+            long daysElapsed = Math.max(0L, ChronoUnit.DAYS.between(lot.getDateArrivee(), date));
+            int sem = (lot.getAgeInitialJoursEffectif() + (int) daysElapsed) / 7;
+
+            long oeufsJour = list.stream()
+                    .mapToLong(r -> r.getOeufsCommercialisables() + r.getOeufsFelesCasses()
+                            + r.getOeufsSales() + r.getOeufsPetits())
+                    .sum();
+            int mortsJour = list.stream().mapToInt(ReleveQuotidien::getNbMorts).sum();
+            BigDecimal tpReelJour = averageDailyTauxPonte(list);
+            NormePonte norme = findClosestNorme(normes, sem);
+            BigDecimal tpNormeJour = norme != null
+                    ? norme.getTauxPonteNormePct()
+                    : normeStandardPondeusePct(sem);
+
+            allDayPoints.add(new CourbePonteLotResponse.PointCourbeJour(
+                    date,
+                    sem,
+                    tpReelJour,
+                    tpNormeJour,
+                    oeufsJour,
+                    mortsJour
+            ));
+        }
+        List<CourbePonteLotResponse.PointCourbeJour> pointsJours = allDayPoints.size() > 30
+                ? allDayPoints.subList(allDayPoints.size() - 30, allDayPoints.size())
+                : allDayPoints;
 
         BigDecimal mortaliteCumuleePct = lot.getEffectifInitial() > 0
                 ? BigDecimal.valueOf(totalMorts).multiply(CENT)
@@ -205,8 +241,28 @@ public class DashboardService {
                 totalChargesLot,
                 coutTotalLot,
                 coutRevientParOeuf,
-                points
+                points,
+                pointsJours
         );
+    }
+
+    /**
+     * Norme de référence avicole standard utilisée lorsqu'un type de poulet libre
+     * n'a pas encore de table `NormePonte` personnalisée en base.
+     */
+    private BigDecimal normeStandardPondeusePct(int semaineAge) {
+        if (semaineAge < 18) return BigDecimal.ZERO;
+        if (semaineAge == 18) return BigDecimal.valueOf(8);
+        if (semaineAge == 19) return BigDecimal.valueOf(28);
+        if (semaineAge == 20) return BigDecimal.valueOf(55);
+        if (semaineAge == 21) return BigDecimal.valueOf(76);
+        if (semaineAge == 22) return BigDecimal.valueOf(87);
+        if (semaineAge == 23) return BigDecimal.valueOf(92);
+        if (semaineAge <= 35) return BigDecimal.valueOf(94);
+        if (semaineAge <= 45) return BigDecimal.valueOf(90);
+        if (semaineAge <= 55) return BigDecimal.valueOf(85);
+        if (semaineAge <= 65) return BigDecimal.valueOf(78);
+        return BigDecimal.valueOf(72);
     }
 
     private NormePonte findClosestNorme(List<NormePonte> normes, int semaineAge) {

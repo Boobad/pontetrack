@@ -3,6 +3,7 @@ package com.ponteTrack.ponteTrack.dto.dashboard;
 import com.ponteTrack.ponteTrack.entity.enums.PhaseLot;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 
 public record CourbePonteLotResponse(
@@ -18,7 +19,8 @@ public record CourbePonteLotResponse(
         BigDecimal totalChargesLot,
         BigDecimal coutTotalLot,
         BigDecimal coutRevientParOeuf,
-        List<PointCourbeSemaine> points
+        List<PointCourbeSemaine> points,
+        List<PointCourbeJour> pointsJours
 ) {
     public record PointCourbeSemaine(
             Integer semaineAge,
@@ -29,6 +31,16 @@ public record CourbePonteLotResponse(
             BigDecimal consoNormeG,
             long totalOeufsSemaine,
             int totalMortsSemaine
+    ) {
+    }
+
+    public record PointCourbeJour(
+            LocalDate dateReleve,
+            Integer semaineAge,
+            BigDecimal tauxPonteReelPct,
+            BigDecimal tauxPonteNormePct,
+            long totalOeufsJour,
+            int totalMortsJour
     ) {
     }
 }
