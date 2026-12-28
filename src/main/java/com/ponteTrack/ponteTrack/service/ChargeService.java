@@ -6,6 +6,7 @@ import com.ponteTrack.ponteTrack.entity.ChargeExploitation;
 import com.ponteTrack.ponteTrack.entity.Ferme;
 import com.ponteTrack.ponteTrack.entity.Lot;
 import com.ponteTrack.ponteTrack.entity.Utilisateur;
+import com.ponteTrack.ponteTrack.entity.enums.CategorieCharge;
 import com.ponteTrack.ponteTrack.exception.ApiException;
 import com.ponteTrack.ponteTrack.repository.ChargeExploitationRepository;
 import com.ponteTrack.ponteTrack.repository.FermeRepository;
@@ -45,11 +46,20 @@ public class ChargeService {
         Utilisateur auteur = utilisateurRepository.findById(currentUser.getId())
                 .orElseThrow(() -> ApiException.notFound("Utilisateur introuvable."));
 
+        String catPerso = (request.categoriePersonnalisee() != null && !request.categoriePersonnalisee().isBlank())
+                ? request.categoriePersonnalisee().trim()
+                : null;
+        CategorieCharge catEnum = request.categorie() != null ? request.categorie() : CategorieCharge.AUTRE;
+        if (request.categorie() == null && catPerso == null) {
+            throw ApiException.badRequest("Veuillez choisir ou saisir une catégorie de dépense.");
+        }
+
         ChargeExploitation charge = ChargeExploitation.builder()
                 .ferme(ferme)
                 .lot(lot)
                 .auteur(auteur)
-                .categorie(request.categorie())
+                .categorie(catEnum)
+                .categoriePersonnalisee(catPerso)
                 .libelle(request.libelle().trim())
                 .montant(request.montant())
                 .dateDepense(request.dateDepense() != null ? request.dateDepense() : LocalDate.now())
@@ -87,7 +97,7 @@ public class ChargeService {
                 .orElseThrow(() -> ApiException.notFound("Charge d'exploitation introuvable dans cette ferme."));
 
         Utilisateur auteur = utilisateurRepository.findById(currentUser.getId()).orElse(null);
-        String oldVal = charge.getCategorie() + " | " + charge.getLibelle() + " | " + charge.getMontant();
+        String oldVal = charge.getCategorieLibelle() + " | " + charge.getLibelle() + " | " + charge.getMontant();
 
         auditService.enregistrer(
                 charge.getFerme(),
@@ -110,6 +120,8 @@ public class ChargeService {
                 c.getLot() != null ? c.getLot().getId() : null,
                 c.getLot() != null ? c.getLot().getCodeLot() : null,
                 c.getCategorie(),
+                c.getCategoriePersonnalisee(),
+                c.getCategorieLibelle(),
                 c.getLibelle(),
                 c.getMontant(),
                 c.getDateDepense(),

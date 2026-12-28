@@ -13,8 +13,10 @@ public record CreateLotRequest(
         @NotNull(message = "L'identifiant du bâtiment est obligatoire.")
         Long batimentId,
 
-        @NotNull(message = "L'identifiant de la souche est obligatoire.")
         Long soucheId,
+
+        @Size(max = 100, message = "Le type de poulet ne doit pas dépasser 100 caractères.")
+        String typePoulet,
 
         @NotBlank(message = "Le code du lot est obligatoire (ex: LOT-2026-01).")
         @Size(max = 60)

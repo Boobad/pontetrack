@@ -11,6 +11,8 @@ public record ChargeResponse(
         Long lotId,
         String codeLot,
         CategorieCharge categorie,
+        String categoriePersonnalisee,
+        String categorieLibelle,
         String libelle,
         BigDecimal montant,
         LocalDate dateDepense,

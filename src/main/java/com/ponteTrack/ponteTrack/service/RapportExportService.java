@@ -253,7 +253,7 @@ public class RapportExportService {
             for (ChargeExploitation c : charges) {
                 addPdfRow(cTable,
                         c.getDateDepense().toString(),
-                        c.getCategorie().name(),
+                        c.getCategorieLibelle(),
                         c.getLibelle(),
                         c.getLot() != null ? c.getLot().getCodeLot() : "Ferme",
                         c.getMontant().toPlainString()
@@ -310,7 +310,7 @@ public class RapportExportService {
             for (ChargeExploitation c : charges) {
                 Row row = shC.createRow(rIdx++);
                 row.createCell(0).setCellValue(c.getDateDepense().toString());
-                row.createCell(1).setCellValue(c.getCategorie().name());
+                row.createCell(1).setCellValue(c.getCategorieLibelle());
                 row.createCell(2).setCellValue(c.getLibelle());
                 row.createCell(3).setCellValue(c.getLot() != null ? c.getLot().getCodeLot() : "Ferme");
                 row.createCell(4).setCellValue(c.getMontant().doubleValue());

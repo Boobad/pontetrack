@@ -179,8 +179,22 @@ public class ElevageService {
         int ageActuelEstime = ageActuelJoursEstime / 7;
         verifierCapaciteBatimentPourAjout(batiment, request.effectifInitial(), ageActuelEstime);
 
-        Souche souche = soucheRepository.findById(request.soucheId())
-                .orElseThrow(() -> ApiException.notFound("Souche introuvable."));
+        Souche souche;
+        if (request.typePoulet() != null && !request.typePoulet().isBlank()) {
+            String nomType = request.typePoulet().trim();
+            souche = soucheRepository.findByNomIgnoreCase(nomType)
+                    .orElseGet(() -> soucheRepository.save(
+                            Souche.builder()
+                                    .nom(nomType)
+                                    .description("Type de poulet ajouté par l'utilisateur")
+                                    .build()
+                    ));
+        } else if (request.soucheId() != null) {
+            souche = soucheRepository.findById(request.soucheId())
+                    .orElseThrow(() -> ApiException.notFound("Type de poulet introuvable."));
+        } else {
+            throw ApiException.badRequest("Veuillez saisir le type de poulet.");
+        }
 
         String codeLot = request.codeLot().trim().toUpperCase();
         if (lotRepository.existsByFermeIdAndCodeLotIgnoreCase(fermeId, codeLot)) {

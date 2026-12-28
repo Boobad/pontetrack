@@ -12,8 +12,10 @@ import java.time.LocalDate;
 public record CreateChargeRequest(
         Long lotId,
 
-        @NotNull(message = "La catégorie est obligatoire (ALIMENT, ENERGIE, SALAIRE, SOINS_VETERINAIRES, AUTRE).")
         CategorieCharge categorie,
+
+        @Size(max = 80, message = "Le nom de la catégorie ne doit pas dépasser 80 caractères.")
+        String categoriePersonnalisee,
 
         @NotBlank(message = "Le libellé de la dépense est obligatoire.")
         @Size(max = 200)
