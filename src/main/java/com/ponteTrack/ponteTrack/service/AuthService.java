@@ -10,6 +10,7 @@ import com.ponteTrack.ponteTrack.entity.enums.Role;
 import com.ponteTrack.ponteTrack.entity.enums.StatutFerme;
 import com.ponteTrack.ponteTrack.exception.ApiException;
 import com.ponteTrack.ponteTrack.repository.AffectationFermeRepository;
+import com.ponteTrack.ponteTrack.repository.FermeRepository;
 import com.ponteTrack.ponteTrack.repository.RefreshTokenRepository;
 import com.ponteTrack.ponteTrack.repository.RevokedTokenRepository;
 import com.ponteTrack.ponteTrack.repository.UtilisateurRepository;
@@ -40,6 +41,7 @@ public class AuthService {
 
     private final UtilisateurRepository utilisateurRepository;
     private final AffectationFermeRepository affectationFermeRepository;
+    private final FermeRepository fermeRepository;
     private final RefreshTokenRepository refreshTokenRepository;
     private final RevokedTokenRepository revokedTokenRepository;
     private final PasswordEncoder passwordEncoder;
@@ -108,11 +110,24 @@ public class AuthService {
             throw ApiException.unauthorized("Identifiants invalides.");
         }
 
-        // Vérifier l'accès à au moins une ferme active pour les non SUPER_ADMIN
-        List<FermeResumeDto> activeFermes = loadActiveFermes(utilisateur);
+        // Vérifier les expirations d'abonnements pour les fermes affectées
+        List<AffectationFerme> allAff = utilisateur.getRole() == Role.SUPER_ADMIN
+                ? List.of()
+                : affectationFermeRepository.findByUtilisateurIdAndActifTrue(utilisateur.getId());
+        for (AffectationFerme af : allAff) {
+            Ferme f = af.getFerme();
+            if (f.getStatut() == StatutFerme.ACTIF
+                    && f.getStatutAbonnement() == com.ponteTrack.ponteTrack.entity.enums.StatutAbonnement.EXPIRE) {
+                f.setStatut(StatutFerme.SUSPENDU);
+                fermeRepository.save(f);
+            }
+        }
+
+        // Vérifier l'accès à au moins une ferme affectée pour les non SUPER_ADMIN
+        List<FermeResumeDto> activeFermes = loadUserFermes(utilisateur);
         if (utilisateur.getRole() != Role.SUPER_ADMIN && activeFermes.isEmpty()) {
-            auditService.enregistrerSecurite(utilisateur, "LOGIN_BLOCKED_NO_ACTIVE_FARM", "Aucune ferme active affectée", ip);
-            throw ApiException.forbidden("Aucune ferme active n'est associée à votre compte (accès suspendu).");
+            auditService.enregistrerSecurite(utilisateur, "LOGIN_BLOCKED_NO_ACTIVE_FARM", "Aucune ferme affectée", ip);
+            throw ApiException.forbidden("Aucune ferme n'est associée à votre compte. Contactez l'administrateur PonteTrack.");
         }
 
         // Réinitialisation des compteurs d'échec
@@ -290,11 +305,11 @@ public class AuthService {
         );
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public UserProfileResponse getProfile(CustomUserDetails currentUser) {
         Utilisateur utilisateur = utilisateurRepository.findById(currentUser.getId())
                 .orElseThrow(() -> ApiException.notFound("Utilisateur introuvable."));
-        List<FermeResumeDto> fermes = loadActiveFermes(utilisateur);
+        List<FermeResumeDto> fermes = loadUserFermes(utilisateur);
         return toProfile(utilisateur, fermes);
     }
 
@@ -319,19 +334,23 @@ public class AuthService {
     }
 
     private List<FermeResumeDto> loadActiveFermes(Utilisateur utilisateur) {
+        return loadUserFermes(utilisateur);
+    }
+
+    /**
+     * Retourne en priorité les fermes actives ; si toutes les fermes de l'utilisateur
+     * sont suspendues / expirées, les retourne quand même afin que l'app mobile puisse
+     * afficher l'écran dédié « Abonnement expiré » (TenantSecurity bloque toute requête métier).
+     */
+    private List<FermeResumeDto> loadUserFermes(Utilisateur utilisateur) {
         if (utilisateur.getRole() == Role.SUPER_ADMIN) {
             return List.of();
         }
         List<AffectationFerme> affectations = affectationFermeRepository.findByUtilisateurIdAndActifTrue(utilisateur.getId());
-        return affectations.stream()
-                .map(AffectationFerme::getFerme)
-                .filter(f -> f.getStatut() == StatutFerme.ACTIF)
-                .map(this::toFermeResume)
-                .toList();
-    }
-
-    private FermeResumeDto toFermeResume(Ferme ferme) {
-        return new FermeResumeDto(ferme.getId(), ferme.getNom(), ferme.getLocalisation(), ferme.getStatut());
+        List<Ferme> fermes = affectations.stream().map(AffectationFerme::getFerme).toList();
+        List<Ferme> actives = fermes.stream().filter(f -> f.getStatut() == StatutFerme.ACTIF).toList();
+        List<Ferme> target = !actives.isEmpty() ? actives : fermes;
+        return target.stream().map(FermeResumeDto::from).toList();
     }
 
     private UserProfileResponse toProfile(Utilisateur u, List<FermeResumeDto> fermes) {

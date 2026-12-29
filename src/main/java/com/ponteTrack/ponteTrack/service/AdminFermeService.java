@@ -1,13 +1,16 @@
 package com.ponteTrack.ponteTrack.service;
 
 import com.ponteTrack.ponteTrack.dto.admin.*;
+import com.ponteTrack.ponteTrack.dto.audit.JournalAuditResponse;
 import com.ponteTrack.ponteTrack.dto.auth.FermeResumeDto;
 import com.ponteTrack.ponteTrack.entity.AffectationFerme;
 import com.ponteTrack.ponteTrack.entity.Ferme;
+import com.ponteTrack.ponteTrack.entity.PaiementAbonnement;
 import com.ponteTrack.ponteTrack.entity.StockOeuf;
 import com.ponteTrack.ponteTrack.entity.Utilisateur;
 import com.ponteTrack.ponteTrack.entity.enums.CategorieOeuf;
 import com.ponteTrack.ponteTrack.entity.enums.Role;
+import com.ponteTrack.ponteTrack.entity.enums.StatutAbonnement;
 import com.ponteTrack.ponteTrack.entity.enums.StatutFerme;
 import com.ponteTrack.ponteTrack.exception.ApiException;
 import com.ponteTrack.ponteTrack.repository.*;
@@ -15,11 +18,16 @@ import com.ponteTrack.ponteTrack.security.ClientIpResolver;
 import com.ponteTrack.ponteTrack.security.CustomUserDetails;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
@@ -40,6 +48,8 @@ public class AdminFermeService {
     private final StockOeufRepository stockOeufRepository;
     private final RefreshTokenRepository refreshTokenRepository;
     private final LotRepository lotRepository;
+    private final JournalAuditRepository journalAuditRepository;
+    private final PaiementAbonnementRepository paiementAbonnementRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuditService auditService;
 
@@ -54,14 +64,47 @@ public class AdminFermeService {
             throw ApiException.conflict("Une ferme portant ce nom existe déjà.");
         }
 
+        BigDecimal tarifMensuel = request.montantMensuelAbonnement() != null
+                ? request.montantMensuelAbonnement()
+                : Ferme.TARIF_MENSUEL_DEFAUT;
+        LocalDate debutAbo = LocalDate.now();
+        int moisPayes = request.moisInitiauxPayes() != null ? request.moisInitiauxPayes() : 0;
+        int joursEssai = request.joursEssaiGratuit() != null ? request.joursEssaiGratuit() : 14;
+        boolean essai = moisPayes <= 0;
+        LocalDate finAbo = essai ? debutAbo.plusDays(Math.max(joursEssai, 1)) : debutAbo.plusMonths(moisPayes);
+
         Ferme ferme = Ferme.builder()
                 .nom(nom)
                 .localisation(request.localisation() != null ? request.localisation().trim() : null)
                 .telephone(request.telephone() != null ? request.telephone().trim() : null)
                 .nbAlveolesParCarton(request.nbAlveolesParCarton() != null ? request.nbAlveolesParCarton() : 12)
                 .statut(StatutFerme.ACTIF)
+                .dateDebutAbonnement(debutAbo)
+                .dateFinAbonnement(finAbo)
+                .enEssaiGratuit(essai)
+                .montantMensuelAbonnement(tarifMensuel)
                 .build();
         ferme = fermeRepository.save(ferme);
+
+        Utilisateur admin = loadAdmin(adminDetails);
+
+        if (!essai) {
+            BigDecimal montantInitial = tarifMensuel.multiply(BigDecimal.valueOf(moisPayes));
+            String mode = (request.modePaiementInitial() != null && !request.modePaiementInitial().isBlank())
+                    ? request.modePaiementInitial().trim().toUpperCase()
+                    : "ESPECES";
+            paiementAbonnementRepository.save(PaiementAbonnement.builder()
+                    .ferme(ferme)
+                    .enregistrePar(admin)
+                    .nombreMois(moisPayes)
+                    .montant(montantInitial)
+                    .modePaiement(mode)
+                    .referenceTransaction(request.referencePaiementInitial() != null ? request.referencePaiementInitial().trim() : null)
+                    .note("Activation initiale de l'abonnement")
+                    .dateDebutPeriode(debutAbo)
+                    .dateFinPeriode(finAbo)
+                    .build());
+        }
 
         // Initialiser les 4 catégories de stock d'œufs à 0 pour la nouvelle ferme
         for (CategorieOeuf cat : CategorieOeuf.values()) {
@@ -75,7 +118,6 @@ public class AdminFermeService {
                     .build());
         }
 
-        Utilisateur admin = loadAdmin(adminDetails);
         auditService.enregistrer(
                 ferme,
                 admin,
@@ -83,15 +125,16 @@ public class AdminFermeService {
                 "Ferme",
                 ferme.getId(),
                 null,
-                "nom=" + ferme.getNom() + ", statut=" + ferme.getStatut(),
+                "nom=" + ferme.getNom() + ", aboFin=" + finAbo + (essai ? " (essai)" : " (" + moisPayes + " mois)"),
                 ClientIpResolver.resolve(httpRequest)
         );
 
         return toFermeResponse(ferme);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public List<FermeResponse> listFermes() {
+        verifierAbonnementsExpires();
         return fermeRepository.findAll().stream()
                 .map(this::toFermeResponse)
                 .toList();
@@ -341,18 +384,223 @@ public class AdminFermeService {
         return toUserResume(user);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public PlatformStatsResponse getPlatformStats() {
-        long totalFermes = fermeRepository.count();
-        long actives = fermeRepository.findByStatut(StatutFerme.ACTIF).size();
-        long suspendues = fermeRepository.findByStatut(StatutFerme.SUSPENDU).size();
+        verifierAbonnementsExpires();
+        List<Ferme> allFermes = fermeRepository.findAll();
+        long totalFermes = allFermes.size();
+        long actives = allFermes.stream().filter(f -> f.getStatut() == StatutFerme.ACTIF).count();
+        long suspendues = allFermes.stream().filter(f -> f.getStatut() == StatutFerme.SUSPENDU).count();
+        long expirantBientot = allFermes.stream()
+                .filter(f -> f.getStatutAbonnement() == StatutAbonnement.EXPIRE_BIENTOT)
+                .count();
+        long graceOuExpires = allFermes.stream()
+                .filter(f -> f.getStatutAbonnement() == StatutAbonnement.GRACE
+                        || f.getStatutAbonnement() == StatutAbonnement.EXPIRE)
+                .count();
+
         long proprietaires = utilisateurRepository.findByRole(Role.PROPRIETAIRE).size();
         long employes = utilisateurRepository.findAll().stream()
                 .filter(u -> ROLES_EMPLOYES.contains(u.getRole()))
                 .count();
         long totalLots = lotRepository.count();
 
-        return new PlatformStatsResponse(totalFermes, actives, suspendues, proprietaires, employes, totalLots);
+        Instant debutMois = LocalDate.now().withDayOfMonth(1).atStartOfDay(ZoneOffset.UTC).toInstant();
+        Instant finMois = LocalDate.now().plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant();
+        BigDecimal revenusMois = paiementAbonnementRepository.findByDatePaiementBetween(debutMois, finMois).stream()
+                .map(PaiementAbonnement::getMontant)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal revenusTotal = paiementAbonnementRepository.findAll().stream()
+                .map(PaiementAbonnement::getMontant)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        return new PlatformStatsResponse(
+                totalFermes,
+                actives,
+                suspendues,
+                proprietaires,
+                employes,
+                totalLots,
+                expirantBientot,
+                graceOuExpires,
+                revenusMois,
+                revenusTotal
+        );
+    }
+
+    // =========================================================================
+    // ABONNEMENTS MENSUELS SAAS (Validation manuelle Super Admin + Auto-expiration)
+    // =========================================================================
+
+    @Transactional
+    public FermeResponse renouvelerAbonnement(
+            Long fermeId,
+            RenouvelerAbonnementRequest request,
+            CustomUserDetails adminDetails,
+            HttpServletRequest httpRequest
+    ) {
+        Ferme ferme = fermeRepository.findById(fermeId)
+                .orElseThrow(() -> ApiException.notFound("Ferme introuvable."));
+
+        if (request.nouveauTarifMensuel() != null) {
+            ferme.setMontantMensuelAbonnement(request.nouveauTarifMensuel());
+        }
+
+        BigDecimal tarifMensuel = ferme.getMontantMensuelEffectif();
+        int mois = request.nombreMois();
+        BigDecimal montantEncaisse = request.montant() != null
+                ? request.montant()
+                : tarifMensuel.multiply(BigDecimal.valueOf(mois));
+
+        LocalDate today = LocalDate.now();
+        LocalDate ancienneFin = ferme.getDateFinAbonnement();
+        LocalDate baseDebut = (ancienneFin != null && ancienneFin.isAfter(today)) ? ancienneFin : today;
+        LocalDate nouvelleFin = baseDebut.plusMonths(mois);
+
+        if (ferme.getDateDebutAbonnement() == null) {
+            ferme.setDateDebutAbonnement(today);
+        }
+        ferme.setDateFinAbonnement(nouvelleFin);
+        ferme.setEnEssaiGratuit(false);
+        ferme.setStatut(StatutFerme.ACTIF);
+        ferme = fermeRepository.save(ferme);
+
+        Utilisateur admin = loadAdmin(adminDetails);
+        PaiementAbonnement paiement = PaiementAbonnement.builder()
+                .ferme(ferme)
+                .enregistrePar(admin)
+                .nombreMois(mois)
+                .montant(montantEncaisse)
+                .modePaiement(request.modePaiement().trim().toUpperCase())
+                .referenceTransaction(request.referenceTransaction() != null ? request.referenceTransaction().trim() : null)
+                .note(request.note() != null ? request.note().trim() : null)
+                .dateDebutPeriode(baseDebut)
+                .dateFinPeriode(nouvelleFin)
+                .build();
+        paiementAbonnementRepository.save(paiement);
+
+        auditService.enregistrer(
+                ferme,
+                admin,
+                "ABONNEMENT_RENOUVELE",
+                "Ferme",
+                ferme.getId(),
+                ancienneFin != null ? "fin=" + ancienneFin : "aucun",
+                "+" + mois + " mois (" + montantEncaisse.toPlainString() + " FCFA via "
+                        + paiement.getModePaiement() + ") -> expire le " + nouvelleFin,
+                ClientIpResolver.resolve(httpRequest)
+        );
+
+        return toFermeResponse(ferme);
+    }
+
+    @Transactional
+    public FermeResponse updateTarifAbonnement(
+            Long fermeId,
+            UpdateTarifAbonnementRequest request,
+            CustomUserDetails adminDetails,
+            HttpServletRequest httpRequest
+    ) {
+        Ferme ferme = fermeRepository.findById(fermeId)
+                .orElseThrow(() -> ApiException.notFound("Ferme introuvable."));
+
+        String oldVal = "tarif=" + ferme.getMontantMensuelEffectif() + ", fin=" + ferme.getDateFinAbonnement();
+        if (request.montantMensuelAbonnement() != null) {
+            ferme.setMontantMensuelAbonnement(request.montantMensuelAbonnement());
+        }
+        if (request.dateFinAbonnement() != null) {
+            ferme.setDateFinAbonnement(request.dateFinAbonnement());
+            if (ferme.getStatut() == StatutFerme.SUSPENDU
+                    && ferme.getStatutAbonnement() != StatutAbonnement.EXPIRE) {
+                ferme.setStatut(StatutFerme.ACTIF);
+            }
+        }
+        ferme = fermeRepository.save(ferme);
+
+        auditService.enregistrer(
+                ferme,
+                loadAdmin(adminDetails),
+                "ABONNEMENT_TARIF_MODIFIE",
+                "Ferme",
+                ferme.getId(),
+                oldVal,
+                "tarif=" + ferme.getMontantMensuelEffectif() + ", fin=" + ferme.getDateFinAbonnement(),
+                ClientIpResolver.resolve(httpRequest)
+        );
+
+        return toFermeResponse(ferme);
+    }
+
+    @Transactional(readOnly = true)
+    public List<PaiementAbonnementResponse> listPaiementsAbonnement(Long fermeId) {
+        List<PaiementAbonnement> list = fermeId != null
+                ? paiementAbonnementRepository.findByFermeIdOrderByDatePaiementDesc(fermeId)
+                : paiementAbonnementRepository.findAllByOrderByDatePaiementDesc();
+        return list.stream().map(this::toPaiementAboResponse).toList();
+    }
+
+    /**
+     * Suspend automatiquement toute ferme active dont l'abonnement a dépassé la période de grâce (3 jours).
+     */
+    @Transactional
+    public int verifierAbonnementsExpires() {
+        List<Ferme> actives = fermeRepository.findByStatut(StatutFerme.ACTIF);
+        int suspendues = 0;
+        for (Ferme f : actives) {
+            if (f.getStatutAbonnement() == StatutAbonnement.EXPIRE) {
+                f.setStatut(StatutFerme.SUSPENDU);
+                fermeRepository.save(f);
+                auditService.enregistrer(
+                        f,
+                        null,
+                        "ABONNEMENT_EXPIRE_SUSPENSION",
+                        "Ferme",
+                        f.getId(),
+                        "ACTIF",
+                        "SUSPENDU automatiquement (expiré le " + f.getDateFinAbonnement() + ", délai de grâce 3j dépassé)",
+                        "system"
+                );
+                suspendues++;
+            }
+        }
+        return suspendues;
+    }
+
+    private PaiementAbonnementResponse toPaiementAboResponse(PaiementAbonnement p) {
+        return new PaiementAbonnementResponse(
+                p.getId(),
+                p.getFerme().getId(),
+                p.getFerme().getNom(),
+                p.getNombreMois(),
+                p.getMontant(),
+                p.getModePaiement(),
+                p.getReferenceTransaction(),
+                p.getNote(),
+                p.getDateDebutPeriode(),
+                p.getDateFinPeriode(),
+                p.getDatePaiement(),
+                p.getEnregistrePar() != null ? p.getEnregistrePar().getEmail() : "Système"
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public Page<JournalAuditResponse> getGlobalAudit(int page, int size) {
+        int safeSize = Math.min(Math.max(size, 1), 100);
+        return journalAuditRepository
+                .findAllByOrderByDateActionDesc(PageRequest.of(Math.max(page, 0), safeSize))
+                .map(j -> new JournalAuditResponse(
+                        j.getId(),
+                        j.getFerme() != null ? j.getFerme().getId() : null,
+                        j.getUtilisateur() != null ? j.getUtilisateur().getId() : null,
+                        j.getUtilisateur() != null ? j.getUtilisateur().getEmail() : null,
+                        j.getAction(),
+                        j.getEntite(),
+                        j.getEntiteId(),
+                        j.getAncienneValeur(),
+                        j.getNouvelleValeur(),
+                        j.getIpAddress(),
+                        j.getDateAction()
+                ));
     }
 
     private Utilisateur loadAdmin(CustomUserDetails details) {
@@ -382,14 +630,20 @@ public class AdminFermeService {
                 ferme.getNbAlveolesParCarton(),
                 ferme.getDateCreation(),
                 proprietaires,
-                employesActifs
+                employesActifs,
+                ferme.getDateDebutAbonnement(),
+                ferme.getDateFinAbonnement(),
+                Boolean.TRUE.equals(ferme.getEnEssaiGratuit()),
+                ferme.getMontantMensuelEffectif(),
+                ferme.getStatutAbonnement(),
+                ferme.getJoursRestantsAbonnement()
         );
     }
 
     private ProprietaireResponse toProprietaireResponse(Utilisateur u) {
         List<FermeResumeDto> fermes = affectationFermeRepository.findByUtilisateurIdAndActifTrue(u.getId()).stream()
                 .map(AffectationFerme::getFerme)
-                .map(f -> new FermeResumeDto(f.getId(), f.getNom(), f.getLocalisation(), f.getStatut()))
+                .map(FermeResumeDto::from)
                 .toList();
 
         return new ProprietaireResponse(
